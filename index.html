@@ -4,14 +4,163 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Desmos</title>
+  <title>Desmos Test Mode</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 0; background: #f4f5f7; color: #1c1e21; height: 100dvh; overflow: hidden; }
+    
+    /* Home Setup Screen */
+    #setup-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 20px; }
+    .card { background: #ffffff; width: 100%; max-width: 420px; border-radius: 14px; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .brand-badge { background: #1c8044; color: white; font-weight: 700; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+    h1 { font-size: 20px; margin: 0; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #555; margin: 14px 0 6px; }
+    select { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-size: 15px; background: #fff; }
+    
+    .calc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+    .tab-btn { padding: 10px 6px; border: 1px solid #d0d5dd; background: #f9fafb; border-radius: 8px; font-size: 13px; font-weight: 600; color: #344054; cursor: pointer; }
+    .tab-btn.active { background: #e8f5ee; border-color: #1c8044; color: #1c8044; }
+    
+    .start-btn { width: 100%; margin-top: 22px; padding: 14px; background: #1c8044; color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; }
+    .note { font-size: 12px; color: #667085; text-align: center; margin-top: 12px; }
+
+    /* Active Calculator Screen */
+    #app-screen { display: none; flex-direction: column; height: 100%; width: 100%; }
+    #test-banner { background: #1c8044; color: white; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 13px; gap: 8px; }
+    #test-banner.unrestricted { background: #2f72dc; }
+    .banner-left { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .banner-tabs { display: flex; gap: 4px; }
+    .mini-btn { background: rgba(255,255,255,0.2); color: white; border: none; border-radius: 6px; padding: 5px 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .mini-btn.active { background: white; color: #1c1e21; }
+    .end-btn { background: #d92d20; color: white; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    #calculator { flex: 1; width: 100%; }
+  </style>
 </head>
-<body style="margin:0;padding:0;overflow:hidden;">
-  <div id="calculator" style="width:100vw;height:100vh;"></div>
+<body>
+
+  <!-- Home / Start Test Screen -->
+  <div id="setup-screen">
+    <div class="card">
+      <div class="brand">
+        <span class="brand-badge">Desmos</span>
+        <h1>Practice Test Mode</h1>
+      </div>
+
+      <label for="test-select">Choose Assessment / Configuration</label>
+      <select id="test-select">
+        <option value="none">Standard Desmos (Unrestricted)</option>
+        <option value="sat">SAT / College Board (Restricted)</option>
+        <option value="act">ACT (Restricted + Degree Mode)</option>
+        <option value="ap">AP Exams (Graphing Allowed)</option>
+        <option value="state">State Assessment (Restricted)</option>
+      </select>
+
+      <label>Choose Calculator</label>
+      <div class="calc-tabs">
+        <button type="button" class="tab-btn active" id="setup-graph" onclick="selectSetupCalc('graph')">Graphing</button>
+        <button type="button" class="tab-btn" id="setup-sci" onclick="selectSetupCalc('sci')">Scientific</button>
+        <button type="button" class="tab-btn" id="setup-four" onclick="selectSetupCalc('four')">Four-Function</button>
+      </div>
+
+      <button type="button" class="start-btn" onclick="startTest()">Start Test</button>
+      <div class="note">No device lockdown — switch apps or end session anytime.</div>
+    </div>
+  </div>
+
+  <!-- Calculator Session Screen -->
+  <div id="app-screen">
+    <div id="test-banner">
+      <div class="banner-left">
+        <span id="session-label">SAT</span>
+        <span id="timer">00:00</span>
+      </div>
+      <div class="banner-tabs">
+        <button type="button" class="mini-btn" id="live-graph" onclick="switchLiveCalc('graph')">Graph</button>
+        <button type="button" class="mini-btn" id="live-sci" onclick="switchLiveCalc('sci')">Sci</button>
+        <button type="button" class="mini-btn" id="live-four" onclick="switchLiveCalc('four')">4-Func</button>
+      </div>
+      <button type="button" class="end-btn" onclick="endTest()">End Test</button>
+    </div>
+    <div id="calculator"></div>
+  </div>
+
   <script src="https://desmos.com/api/v1.9/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6"></script>
   <script>
-    var elt = document.getElementById('calculator');
-    var calculator = Desmos.GraphingCalculator(elt);
+    var selectedCalc = 'graph';
+    var currentTest = 'none';
+    var calcInstance = null;
+    var timerInterval = null;
+    var secondsElapsed = 0;
+
+    function selectSetupCalc(type) {
+      selectedCalc = type;
+      document.getElementById('setup-graph').className = type === 'graph' ? 'tab-btn active' : 'tab-btn';
+      document.getElementById('setup-sci').className = type === 'sci' ? 'tab-btn active' : 'tab-btn';
+      document.getElementById('setup-four').className = type === 'four' ? 'tab-btn active' : 'tab-btn';
+    }
+
+    function getTestOptions(testKey) {
+      if (testKey === 'sat') return { restrictedFunctions: true, degreeMode: false };
+      if (testKey === 'act') return { restrictedFunctions: true, degreeMode: true };
+      if (testKey === 'state') return { restrictedFunctions: true, degreeMode: true };
+      if (testKey === 'ap') return { restrictedFunctions: false, degreeMode: false };
+      return { restrictedFunctions: false, degreeMode: false };
+    }
+
+    function startTest() {
+      currentTest = document.getElementById('test-select').value;
+      var labels = { none: 'Standard', sat: 'SAT', act: 'ACT', ap: 'AP Exam', state: 'State Test' };
+      document.getElementById('session-label').textContent = labels[currentTest];
+
+      var banner = document.getElementById('test-banner');
+      banner.className = currentTest === 'none' ? 'unrestricted' : '';
+
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'flex';
+
+      secondsElapsed = 0;
+      updateTimerDisplay();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(function() {
+        secondsElapsed++;
+        updateTimerDisplay();
+      }, 1000);
+
+      switchLiveCalc(selectedCalc);
+    }
+
+    function switchLiveCalc(type) {
+      selectedCalc = type;
+      if (calcInstance) calcInstance.destroy();
+
+      var elt = document.getElementById('calculator');
+      var opts = getTestOptions(currentTest);
+
+      if (type === 'graph') calcInstance = Desmos.GraphingCalculator(elt, opts);
+      if (type === 'sci') calcInstance = Desmos.ScientificCalculator(elt, opts);
+      if (type === 'four') calcInstance = Desmos.FourFunctionCalculator(elt, opts);
+
+      document.getElementById('live-graph').className = type === 'graph' ? 'mini-btn active' : 'mini-btn';
+      document.getElementById('live-sci').className = type === 'sci' ? 'mini-btn active' : 'mini-btn';
+      document.getElementById('live-four').className = type === 'four' ? 'mini-btn active' : 'mini-btn';
+    }
+
+    function endTest() {
+      clearInterval(timerInterval);
+      if (calcInstance) {
+        calcInstance.destroy();
+        calcInstance = null;
+      }
+      document.getElementById('app-screen').style.display = 'none';
+      document.getElementById('setup-screen').style.display = 'flex';
+    }
+
+    function updateTimerDisplay() {
+      var mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+      var secs = String(secondsElapsed % 60).padStart(2, '0');
+      document.getElementById('timer').textContent = mins + ':' + secs;
+    }
   </script>
 </body>
 </html>
