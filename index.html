@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>My Desmos</title>
-  <script src="https://desmos.com"></script>
+  <title>Desmos</title>
 </head>
-<body style="margin: 0; padding: 0; overflow: hidden;">
-  <div id="calculator" style="width: 100vw; height: 100vh;"></div>
+<body style="margin:0;padding:0;overflow:hidden;">
+  <div id="calculator" style="width:100vw;height:100vh;"></div>
+  <script src="https://desmos.com/api/v1.9/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6"></script>
   <script>
     var elt = document.getElementById('calculator');
     var calculator = Desmos.GraphingCalculator(elt);
